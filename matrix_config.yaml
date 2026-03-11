@@ -1,0 +1,242 @@
+esphome:
+  name: esp32-s3-matrix-led-control-01
+  friendly_name: ESP32 S3 Matrix Led Control 01
+  platformio_options:
+    board_build.flash_mode: dio
+  on_boot:
+    priority: -100
+    then:
+      - light.turn_on:
+          id: led_strip
+          effect: "Menu Display"
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+api:
+  encryption:
+    key: "JBZjocVmqAkEa8wPqzHPrQ7fBLPacJjaRY0B3Ozy76g="
+
+ota:
+  - platform: esphome
+    password: "2affffd5bb70dac095eb38ef680bd333"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+  fast_connect: true
+  reboot_timeout: 5min
+  ap:
+    ssid: "Esp32-S3-Matrix-Led-Control-01"
+    password: "NrC3TZp9kSlM"
+
+captive_portal:
+logger:
+
+globals:
+  - id: menu_mode
+    type: int
+    initial_value: "0"
+  - id: selected_col
+    type: int
+    initial_value: "0"
+  - id: last_activity
+    type: unsigned long
+    initial_value: "0"
+  - id: last_rotary_state
+    type: int
+    restore_value: no
+    initial_value: "0"
+  - id: level_0
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_1
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_2
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_3
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_4
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_5
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_6
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: level_7
+    type: int
+    restore_value: true
+    initial_value: "0"
+
+sensor:
+  - platform: rotary_encoder
+    id: rotary
+    pin_a: GPIO4
+    pin_b: GPIO5
+    resolution: 1
+    min_value: -500
+    max_value: 500
+    on_value:
+      then:
+        - lambda: |-
+            id(last_activity) = millis();
+            int current_value = (int)x;
+            int delta = current_value - id(last_rotary_state);
+            id(last_rotary_state) = current_value;
+            if (delta == 0) return;
+            int step = (delta > 0) ? 1 : -1;
+            if (id(menu_mode) == 0) {
+              id(menu_mode) = 1;
+            } else if (id(menu_mode) == 1) {
+              int new_col = id(selected_col) + step;
+              if (new_col > 7) new_col = 0;
+              if (new_col < 0) new_col = 7;
+              id(selected_col) = new_col;
+            } else if (id(menu_mode) == 2) {
+              int col = id(selected_col);
+              int cur = 0;
+              if (col == 0) cur = id(level_0);
+              else if (col == 1) cur = id(level_1);
+              else if (col == 2) cur = id(level_2);
+              else if (col == 3) cur = id(level_3);
+              else if (col == 4) cur = id(level_4);
+              else if (col == 5) cur = id(level_5);
+              else if (col == 6) cur = id(level_6);
+              else if (col == 7) cur = id(level_7);
+              int new_level = cur + step;
+              if (new_level > 7) new_level = 7;
+              if (new_level < 0) new_level = 0;
+              if (col == 0) id(level_0) = new_level;
+              else if (col == 1) id(level_1) = new_level;
+              else if (col == 2) id(level_2) = new_level;
+              else if (col == 3) id(level_3) = new_level;
+              else if (col == 4) id(level_4) = new_level;
+              else if (col == 5) id(level_5) = new_level;
+              else if (col == 6) id(level_6) = new_level;
+              else if (col == 7) id(level_7) = new_level;
+            }
+
+binary_sensor:
+  - platform: gpio
+    id: rotary_button
+    pin:
+      number: GPIO6
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on: 10ms
+    on_multi_click:
+      - timing:
+          - ON for at least 600ms
+        then:
+          - script.execute: exit_to_idle
+      - timing:
+          - ON for at most 400ms
+          - OFF for at most 400ms
+          - ON for at most 400ms
+        then:
+          - script.execute: exit_to_idle
+      - timing:
+          - ON for at most 500ms
+        then:
+          - lambda: |-
+              id(last_activity) = millis();
+              if (id(menu_mode) == 0) {
+                id(menu_mode) = 1;
+              } else if (id(menu_mode) == 1) {
+                id(menu_mode) = 2;
+              } else if (id(menu_mode) == 2) {
+                id(menu_mode) = 1;
+              }
+
+script:
+  - id: exit_to_idle
+    then:
+      - lambda: |-
+          id(menu_mode) = 0;
+          id(last_activity) = millis();
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: led_strip
+    chipset: WS2812
+    rgb_order: RGB
+    pin: GPIO14
+    num_leds: 64
+    name: "Matrix Light"
+    restore_mode: ALWAYS_ON
+    effects:
+      - addressable_lambda:
+          name: "Menu Display"
+          update_interval: 100ms
+          lambda: |-
+            // SATIR BAZLI SERPENTINE mapping
+            // LED 0 = sol alt kose
+            // visual_row=7 = gorusel alt = fiziksel satir 0 (LED 0-7)
+            // Cift fiziksel satirlar: soldan saga
+            // Tek  fiziksel satirlar: sagdan sola
+            auto pixel = [](int col, int visual_row) -> int {
+              int phys_row = 7 - visual_row;
+              return phys_row * 8 + col; // Linear / Non-Serpentine
+            };
+
+            const float B_IDLE   = 0.10f;
+            const float B_SELECT = 0.20f;
+            const float B_ADJUST = 0.40f;
+
+            int levels[8] = {
+              id(level_0), id(level_1), id(level_2), id(level_3),
+              id(level_4), id(level_5), id(level_6), id(level_7)
+            };
+
+            int mode = id(menu_mode);
+            int sel  = id(selected_col);
+
+            for (int col = 0; col < 8; col++) {
+              float bar_b = (mode == 0) ? B_IDLE :
+                            (mode == 1) ? B_SELECT :
+                            (col == sel) ? B_ADJUST : B_SELECT;
+              float red_b = (mode == 0) ? B_IDLE :
+                            (col == sel) ? B_ADJUST : B_SELECT;
+
+              it[pixel(col, 7)] = Color((uint8_t)(255 * red_b), 0, 0);
+
+              int h = levels[col];
+              for (int vrow = 0; vrow <= 6; vrow++) {
+                if (h > 0 && vrow >= (7 - h)) {
+                  it[pixel(col, vrow)] = Color(
+                    (uint8_t)(255 * bar_b),
+                    (uint8_t)(255 * bar_b),
+                    0
+                  );
+                } else {
+                  it[pixel(col, vrow)] = Color(0, 0, 0);
+                }
+              }
+            }
+
+interval:
+  - interval: 200ms
+    then:
+      - lambda: |-
+          if (id(menu_mode) != 0) {
+            unsigned long now = millis();
+            if ((now - id(last_activity)) > 5000UL) {
+              id(menu_mode) = 0;
+            }
+          }
