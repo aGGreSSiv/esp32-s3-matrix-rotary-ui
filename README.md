@@ -1,4 +1,9 @@
-# esp32-s3-matrix-led-controller-ui
+# ESP32-S3 Matrix & Rotary Encoder Multi-Channel LED Controller UI
+
+[![Platform](https://img.shields.io/badge/Platform-ESPHome-orange.svg)](https://esphome.io/)
+[![Hardware](https://img.shields.io/badge/Hardware-ESP32--S3-yellowgreen.svg)](https://www.espressif.com/en/products/socs/esp32-s3)
+[![Device](https://img.shields.io/badge/Device-8x8_LED_Matrix-007ec6.svg)]()
+[![Input](https://img.shields.io/badge/Input-Rotary_Encoder-ff69b4.svg)]()
 
 This project is a highly elegant, cost-effective LED control interface built using **an ESP32-S3 Matrix and a single Rotary Encoder**.
 
